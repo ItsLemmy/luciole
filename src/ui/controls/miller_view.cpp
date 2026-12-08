@@ -220,8 +220,9 @@ void MillerView::synchronize() {
         focus(indexOf(id));
       }
     });
-    // The keyboard cursor follows keyboard modality.
+    // The keyboard cursor follows keyboard modality and focus; rebind pooled rows so none keeps a stale ring.
     grid->focusArea()->setOnKeyboardModalityChange([grid] { grid->notifyDataChanged(); });
+    grid->focusArea()->setOnFocusLoss([grid] { grid->notifyDataChanged(); });
     source->browser->setCaptureViewport([grid, controller = source->browser.get()] {
       const auto first = grid->firstVisibleIndex();
       const auto& rows = controller->model().rows();

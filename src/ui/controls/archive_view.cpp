@@ -68,7 +68,7 @@ namespace {
           itemStateColors(selected, hovered, {clearColorSpec(), colorSpecFromRole(ColorRole::OnSurface)});
       m_name->setText(entry.displayName);
       m_name->setColor(state.label);
-      m_icon->bind(entry.icon, colorSpecFromRole(ColorRole::OnSurface));
+      m_icon->bind(entry.icon, state.label);
       std::string size;
       if (entry.kind == luciole::ArchiveEntryKind::File) {
         size = entry.size ? sizeText(*entry.size) : i18n::tr("common.unknown");

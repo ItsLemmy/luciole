@@ -148,7 +148,7 @@ namespace {
       m_arrow->setVisible(m_miller && directory);
       m_arrow->setParticipatesInLayout(m_miller && directory);
       m_arrow->setColor(itemContent(chosen, hover, ColorRole::OnSurfaceVariant));
-      m_icon->bindFile(entry, colorSpecFromRole(ColorRole::OnSurface));
+      m_icon->bindFile(entry, itemContent(chosen, hover, ColorRole::OnSurface));
       m_iconSize = iconSize;
       m_icon->setIconSize(m_iconSize);
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
@@ -330,7 +330,7 @@ namespace {
       m_presentation = presentation;
       m_iconSize = iconSize;
       m_icon->setIconSize(iconSize);
-      m_icon->bindFile(entry, colorSpecFromRole(ColorRole::OnSurface));
+      m_icon->bindFile(entry, itemContent(chosen, hover, ColorRole::OnSurface));
       m_icon->setEmblems(presentation.showEmblems && entry.symlink, presentation.showEmblems && readOnly);
       const std::array captionText{
           presentation.captions.size ? fileSize(entry) : std::string{},

@@ -1440,10 +1440,6 @@ bool BrowserPage::windowKey(const KeyboardEvent& event) {
       luciole::keybindMatches(luciole::KeybindCommand::FocusPrevious, event.sym, event.modifiers);
   if (focusNext || focusPrevious) {
     (void)dispatcher().cycleTabFocus(focusPrevious);
-    if (m_list != nullptr && dispatcher().focusedArea() == m_list->focusArea()) {
-      m_fileKeys.focusEntered();
-      m_browserDirty = true;
-    }
     m_surface->requestRedraw();
     return true;
   }
@@ -3418,6 +3414,10 @@ std::unique_ptr<Flex> BrowserPage::buildFilePane() {
              list.focusArea()->setRetainsFocusOnPointerRelease(true);
              list.focusArea()->setTextInputClient(&m_fileKeys);
              list.focusArea()->setOnFocusGain([this] {
+               // Every keyboard route in (Tab from any handler, Cancel) shows the cursor; a click does not.
+               if (InputDispatcher::keyboardModality()) {
+                 m_fileKeys.focusEntered();
+               }
                m_browserDirty = true;
                m_surface->requestUpdate();
              });
