@@ -125,17 +125,23 @@ int luciole::renameNoReplace(int fromDir, const char* from, int toDir, const cha
     if (!placeholder.valid() || ::fstat(placeholder.get(), &claim) != 0) {
       return -1;
     }
+    (void)placeholder.close();
   }
   // A placeholder that was replaced, written or filled belongs to another program now; leave it and fail.
   // shortcut: a writer acting between this check and the rename still loses its item; these mounts offer no
   // atomic primitive, and only a program touching a name created microseconds earlier can hit it.
   struct stat current{};
-  if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0
-      && sameFileRevision(claim, current)
-      && ::renameat(fromDir, from, toDir, to) == 0) {
+  if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) != 0) {
+    return -1;
+  }
+  if (!sameFileRevision(claim, current)) {
+    errno = EEXIST;
+    return -1;
+  }
+  if (::renameat(fromDir, from, toDir, to) == 0) {
     return 0;
   }
-  const int error = sameFileRevision(claim, current) ? errno : EEXIST;
+  const int error = errno;
   if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0 && sameFileRevision(claim, current)) {
     (void)::unlinkat(toDir, to, folder ? AT_REMOVEDIR : 0);
   }
