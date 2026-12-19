@@ -102,7 +102,44 @@ struct stat luciole::statUnlinked(int parent, int pinned, const struct stat& bef
 }
 
 int luciole::renameNoReplace(int fromDir, const char* from, int toDir, const char* to) {
-  return static_cast<int>(::syscall(SYS_renameat2, fromDir, from, toDir, to, RENAME_NOREPLACE));
+  if (::syscall(SYS_renameat2, fromDir, from, toDir, to, RENAME_NOREPLACE) == 0) {
+    return 0;
+  }
+  if (errno != EINVAL && errno != EOPNOTSUPP && errno != ENOSYS) {
+    return -1;
+  }
+  struct stat item{};
+  if (::fstatat(fromDir, from, &item, AT_SYMLINK_NOFOLLOW) != 0) {
+    return -1;
+  }
+  // Claim the name with an exclusive placeholder of the item's kind, then rename over it. A real rename keeps
+  // the inode and every open handle, which some FUSE drivers drop when a hard link replaces the old name.
+  const bool folder = S_ISDIR(item.st_mode);
+  struct stat claim{};
+  if (folder) {
+    if (::mkdirat(toDir, to, 0700) != 0 || ::fstatat(toDir, to, &claim, AT_SYMLINK_NOFOLLOW) != 0) {
+      return -1;
+    }
+  } else {
+    Fd placeholder(::openat(toDir, to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
+    if (!placeholder.valid() || ::fstat(placeholder.get(), &claim) != 0) {
+      return -1;
+    }
+  }
+  // shortcut: another program that replaces the placeholder between this check and the rename loses its item;
+  // these mounts offer no atomic primitive, and only a writer deliberately replacing a fresh name can hit it.
+  struct stat current{};
+  if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0
+      && sameIdentity(claim, current)
+      && ::renameat(fromDir, from, toDir, to) == 0) {
+    return 0;
+  }
+  const int error = sameIdentity(claim, current) ? errno : EEXIST;
+  if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0 && sameIdentity(claim, current)) {
+    (void)::unlinkat(toDir, to, folder ? AT_REMOVEDIR : 0);
+  }
+  errno = error;
+  return -1;
 }
 
 int luciole::renameExchange(int fromDir, const char* from, int toDir, const char* to) {
