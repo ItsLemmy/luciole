@@ -126,16 +126,17 @@ int luciole::renameNoReplace(int fromDir, const char* from, int toDir, const cha
       return -1;
     }
   }
-  // shortcut: another program that replaces the placeholder between this check and the rename loses its item;
-  // these mounts offer no atomic primitive, and only a writer deliberately replacing a fresh name can hit it.
+  // A placeholder that was replaced, written or filled belongs to another program now; leave it and fail.
+  // shortcut: a writer acting between this check and the rename still loses its item; these mounts offer no
+  // atomic primitive, and only a program touching a name created microseconds earlier can hit it.
   struct stat current{};
   if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0
-      && sameIdentity(claim, current)
+      && sameFileRevision(claim, current)
       && ::renameat(fromDir, from, toDir, to) == 0) {
     return 0;
   }
-  const int error = sameIdentity(claim, current) ? errno : EEXIST;
-  if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0 && sameIdentity(claim, current)) {
+  const int error = sameFileRevision(claim, current) ? errno : EEXIST;
+  if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) == 0 && sameFileRevision(claim, current)) {
     (void)::unlinkat(toDir, to, folder ? AT_REMOVEDIR : 0);
   }
   errno = error;
