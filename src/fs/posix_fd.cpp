@@ -116,9 +116,19 @@ int luciole::renameNoReplace(int fromDir, const char* from, int toDir, const cha
   // the inode and every open handle, which some FUSE drivers drop when a hard link replaces the old name.
   const bool folder = S_ISDIR(item.st_mode);
   struct stat claim{};
+  // Removing a folder placeholder is always safe: AT_REMOVEDIR refuses a folder another program filled.
+  const auto failClaimedFolder = [&] {
+    const int error = errno;
+    (void)::unlinkat(toDir, to, AT_REMOVEDIR);
+    errno = error;
+    return -1;
+  };
   if (folder) {
-    if (::mkdirat(toDir, to, 0700) != 0 || ::fstatat(toDir, to, &claim, AT_SYMLINK_NOFOLLOW) != 0) {
+    if (::mkdirat(toDir, to, 0700) != 0) {
       return -1;
+    }
+    if (::fstatat(toDir, to, &claim, AT_SYMLINK_NOFOLLOW) != 0) {
+      return failClaimedFolder();
     }
   } else {
     Fd placeholder(::openat(toDir, to, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
@@ -132,7 +142,7 @@ int luciole::renameNoReplace(int fromDir, const char* from, int toDir, const cha
   // atomic primitive, and only a program touching a name created microseconds earlier can hit it.
   struct stat current{};
   if (::fstatat(toDir, to, &current, AT_SYMLINK_NOFOLLOW) != 0) {
-    return -1;
+    return folder ? failClaimedFolder() : -1;
   }
   if (!sameFileRevision(claim, current)) {
     errno = EEXIST;
