@@ -426,6 +426,8 @@ void LocationBarController::sync() {
   }
   if (m_locationInvalid) {
     m_locationArea->setBorder(colorSpecFromRole(ColorRole::Error), Style::borderWidth);
+  } else if (m_page.dispatcher().focusedArea() == m_location->inputArea()) {
+    m_locationArea->setBorder(focusRingColorSpec(), Style::focusRingWidth);
   } else if (admin) {
     m_locationArea->setBorder(colorSpecFromRole(ColorRole::Tertiary), Style::borderWidth);
   } else {
